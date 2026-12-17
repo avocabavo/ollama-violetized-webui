@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import session from "express-session";
 import fs from "fs";
+import { homedir } from "node:os";
 import path from "path";
 import pkg from "@dqbd/tiktoken";
 const { encoding_for_model } = pkg;
@@ -9,7 +10,12 @@ const { encoding_for_model } = pkg;
 const app = express();
 const PORT = 3001;
 const OLLAMA_HOST = "http://localhost:11434";
-const CONVERSATIONS_DIR = path.resolve("./conversations");
+const configuredDir = process.env.CONVERSATION_DIR || "./conversations";
+const CONVERSATIONS_DIR = path.resolve(
+    configuredDir === "~" || configuredDir.startsWith("~/")
+        ? path.join(homedir(), configuredDir.slice(2))
+        : configuredDir
+);
 
 if (!process.env.SESSION_SECRET) {
     throw new Error("SESSION_SECRET is not set in .env");
@@ -17,6 +23,8 @@ if (!process.env.SESSION_SECRET) {
 if (!fs.existsSync("users.json")) {
     throw new Error("users.json missing - copy from users.example.json");
 }
+
+fs.mkdirSync(CONVERSATIONS_DIR, { recursive: true });
 
 import { authenticate } from "./auth.js";
 
