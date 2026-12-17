@@ -96,6 +96,11 @@
 }
 
 .message-controls {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: inherit;
+  padding-block: 0.3rem;
   flex-wrap: wrap;
   display: flex;
   align-items: center;
@@ -240,4 +245,49 @@
 .markdown-preview td {
   border: 1px solid #fff5;
   padding: 0.3rem 0.6rem;
+}
+
+.delete-dialog {
+  width: min(24rem, 90vw);
+  padding: 0;
+  border: 1px solid #55515e;
+  border-radius: 0.9rem;
+  background: #25232b;
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 1rem 4rem #0006;
+}
+
+.delete-dialog::backdrop {
+  background: #000a;
+}
+
+.delete-dialog-body {
+  padding: 1.5rem;
+}
+
+.delete-dialog h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.delete-dialog p {
+  margin: 0.6rem 0 1.5rem;
+  color: #d5d0df;
+}
+
+.delete-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.delete-dialog .confirm-delete {
+  background: #b82338;
+  color: white;
+}
+
+.delete-dialog .confirm-delete:hover {
+  background: #d02a40;
 }

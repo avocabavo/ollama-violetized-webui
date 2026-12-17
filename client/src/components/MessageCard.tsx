@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "../types.ts";
@@ -30,6 +30,10 @@ export default function MessageCard({
     lastIndex
 }: Props) {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+    const deleteDialog = useRef<HTMLDialogElement>(null);
+    const titleId = useId();
+    const estimatedTokens = message.tokens ?? Math.ceil(message.content.length / 4);
 
     useEffect(()=> {
         const el = textareaRef.current;
@@ -63,7 +67,12 @@ export default function MessageCard({
                 >▲</button>
                 <button
                     onClick={() => {
-                        if(confirm("Delete this message?")) deleteMessage(index);
+                        if (!message.content.trim()) {
+                            deleteMessage(index);
+                            return;
+                        }
+                        deleteDialog.current?.showModal();
+                        requestTokenCount(index, message.content);
                     }}
                     disabled={running}
                     title="Delete"
@@ -74,6 +83,37 @@ export default function MessageCard({
                     disabled={running || index === lastIndex}
                 >▼</button>
             </div>
+
+            <dialog
+                ref={deleteDialog}
+                className="delete-dialog"
+                aria-labelledby={titleId}
+                onClick={event => {
+                    if (event.target === event.currentTarget) event.currentTarget.close();
+                }}
+            >
+                <div className="delete-dialog-body">
+                    <h2 id={titleId}>Delete this {message.role} message?</h2>
+                    <p>
+                        Estimated size: <strong>{estimatedTokens.toLocaleString()} {estimatedTokens === 1 ? "token" : "tokens"}</strong>
+                    </p>
+                    <div className="delete-dialog-actions">
+                        <button type="button" onClick={() => deleteDialog.current?.close()}>
+                            CANCEL
+                        </button>
+                        <button
+                            type="button"
+                            className="confirm-delete"
+                            onClick={() => {
+                                deleteDialog.current?.close();
+                                deleteMessage(index);
+                            }}
+                        >
+                            DELETE
+                        </button>
+                    </div>
+                </div>
+            </dialog>
 
             <div className={`message message-${message.role}`}>
                 <div className="message-controls" onClick={handleContainerClick}>
@@ -141,6 +181,7 @@ export default function MessageCard({
                         onChange={(e) =>
                             updateMessage(index, {
                                 content: e.target.value,
+                                tokens: undefined,
                             })
                         }
                         rows={Math.max(3, message.content.split("\n").length)}

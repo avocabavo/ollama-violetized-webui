@@ -194,7 +194,7 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
         const { tokens } = await res.json();
 
         setConversation((prev) => {
-            if (!prev) return prev;
+            if (!prev || prev.messages[index]?.content !== content || prev.messages[index].tokens === tokens) return prev;
 
             const messages = [...prev.messages];
             messages[index] = { ...messages[index], tokens };
