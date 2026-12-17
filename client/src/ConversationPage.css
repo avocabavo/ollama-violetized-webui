@@ -28,6 +28,9 @@
 }
 
 .message-actions {
+  position: sticky;
+  top: 1rem;
+  bottom: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
