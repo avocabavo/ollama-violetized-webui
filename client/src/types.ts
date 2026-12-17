@@ -1,8 +1,9 @@
 export type Message = {
-    role: "system" | "user" | "assistant";
+    role: "system" | "user" | "assistant" | "thinking";
     content: string;
     includeInQuery: boolean;
     tokens?: number;
+    previewMarkdown?: boolean;
 };
 
 export type Conversation = {

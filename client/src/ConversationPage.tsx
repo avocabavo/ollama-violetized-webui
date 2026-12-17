@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import MessageCard from "./components/MessageCard";
 import type { Conversation, Message, OllamaModel } from "./types";
+import { appendReply, promptOptions, promptLabel, promptMessages, readReply, type Think } from "./thinking";
 import "./ConversationPage.css"
 
 const DEBOUNCE_UPDATE_MS = 500; // Half second debounce
@@ -19,6 +20,27 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
             .then((d) => setModels(d.models ?? []))
             .catch((err) => setError(err.message));
     }, []);
+
+    const model = conversation?.model;
+    const [controls, setControls] = useState<{ model: string; values: Think[]; failed?: boolean }>();
+    const [runError, setRunError] = useState("");
+    useEffect(() => {
+        if (!model) return;
+        const controller = new AbortController();
+        fetch("/api/models/thinking", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model }),
+            signal: controller.signal,
+        }).then(async res => {
+            if (!res.ok) throw new Error();
+            const { values } = await res.json();
+            setControls({ model, values });
+        }).catch(() => {
+            if (!controller.signal.aborted) setControls({ model, values: [], failed: true });
+        });
+        return () => controller.abort();
+    }, [model]);
 
     const addMessage = async () => {
         const res = await fetch(
@@ -116,86 +138,42 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
         bottomRef?.current?.scrollIntoView({ behavior: "smooth" });
     }, [conversation?.messages.length]);
 
-    const runPrompt = async () => {
-        if (!conversation) return;
-
-        const includedMessages = conversation.messages.filter(
-            (m) => m.includeInQuery
-        );
-
-        const assistantIndex = conversation.messages.length;
-
-        setConversation((prev) =>
-            prev
-                ? {
-                    ...prev,
-                    messages: [
-                        ...prev.messages,
-                        {
-                            role: "assistant",
-                            content: "",
-                            includeInQuery: true,
-                        },
-                        {
-                            role: "user",
-                            content: "",
-                            includeInQuery: true,
-                        }
-                    ]
-                }
-                : prev
-        );
-
+    const runPrompt = async (think?: Think) => {
+        if (!conversation || running) return;
+        const start = conversation.messages.length;
         setRunning(true);
-
-        const res = await fetch(
-            "/api/run/" + file,
-            {
+        setRunError("");
+        try {
+            const res = await fetch("/api/run/" + file, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     model: conversation.model,
-                    messages: includedMessages.map(({ role, content }) => ({
-                        role,
-                        content,
-                    })),
+                    messages: promptMessages(conversation.messages),
+                    think,
                 }),
+            });
+            if (!res.ok || !res.body) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.error || "Failed to run prompt");
             }
-        );
 
-        if (!res.body) return;
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-
-        while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-
-            const text = decoder.decode(value);
-
-            for (const line of text.split("\n")) {
-                if (!line.trim()) continue;
-
-                const json = JSON.parse(line);
-                if (!json.message?.content) continue;
-
-                setConversation((prev) => {
+            for await (const { thinking, content } of readReply(res.body)) {
+                setConversation(prev => {
                     if (!prev) return prev;
-
-                    const messages = [...prev.messages];
-                    messages[assistantIndex] = {
-                        ...messages[assistantIndex],
-                        content:
-                            messages[assistantIndex].content + json.message.content,
-                    };
-
+                    const messages = appendReply(prev.messages, start, thinking, content);
                     return { ...prev, messages };
                 });
             }
+            setConversation(prev => prev && ({
+                ...prev,
+                messages: [...prev.messages, { role: "user", content: "", includeInQuery: true }],
+            }));
+        } catch (err) {
+            setRunError(err instanceof Error ? err.message : "Failed to run prompt");
+        } finally {
+            setRunning(false);
         }
-
-        setRunning(false);
     };
 
     const requestTokenCount = async (
@@ -254,6 +232,7 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
             <label className="model-select">
                 Model
                 <select
+                    disabled={running}
                     value={conversation.model}
                     onChange={(e) =>
                         setConversation((prev) =>
@@ -273,6 +252,7 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
                 {conversation?.messages.map((msg, idx) => (
                     <MessageCard
                         key={idx}
+                        running={running}
                         message={msg}
                         index={idx}
                         updateMessage={updateMessage}
@@ -285,7 +265,7 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
             </div>
 
             <div className="action-row">
-                <button className="add-message" onClick={addMessage}>
+                <button disabled={running} className="add-message" onClick={addMessage}>
                     + Add Message
                 </button>
 
@@ -293,14 +273,20 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
                     {totalTokens} tokens
                 </span>
 
-                <button
-                    className="run-prompt"
-                    disabled={running}
-                    onClick={runPrompt}
-                >
-                    ▶ Run Prompt
-                </button>
+                {controls?.model === conversation.model ? promptOptions(controls.values).map(think => (
+                    <button
+                        key={JSON.stringify(think) ?? "default"}
+                        className="run-prompt"
+                        disabled={running}
+                        onClick={() => runPrompt(think)}
+                    >
+                        ▶ {promptLabel(think)}
+                    </button>
+                )) : <span>Checking thinking options…</span>}
             </div>
+            {controls?.model === conversation.model && controls.failed &&
+                <p role="status">Couldn’t check thinking options. Using model defaults.</p>}
+            {runError && <p role="alert">{runError}</p>}
 
             <div ref={bottomRef} />
         </div>

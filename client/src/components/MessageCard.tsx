@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { Message } from "../types.ts";
 
 const DEBOUNCE_RECOUNT_MS = 2000;
 
 type Props = {
+    running: boolean;
     message: Message;
     index: number;
     updateMessage: (
@@ -17,6 +20,7 @@ type Props = {
 };
 
 export default function MessageCard({
+    running,
     message,
     index,
     updateMessage,
@@ -33,7 +37,7 @@ export default function MessageCard({
 
         el.style.height = "auto";
         el.style.height = `${el.scrollHeight}px`;
-    }, [message.content]);
+    }, [message.content, message.previewMarkdown]);
 
     useEffect(() => {
         const timeout = setTimeout(() => {
@@ -55,35 +59,39 @@ export default function MessageCard({
                 <button
                     onClick={() => moveMessage(index, "up")}
                     title="Move up"
-                    disabled={index === 0}
+                    disabled={running || index === 0}
                 >▲</button>
                 <button
                     onClick={() => {
                         if(confirm("Delete this message?")) deleteMessage(index);
                     }}
+                    disabled={running}
                     title="Delete"
                 >✕</button>
                 <button
                     onClick={() => moveMessage(index, "down")}
                     title="Move down"
-                    disabled={index === lastIndex}
+                    disabled={running || index === lastIndex}
                 >▼</button>
             </div>
 
             <div className={`message message-${message.role}`}>
                 <div className="message-controls" onClick={handleContainerClick}>
                     <select
+                        disabled={running}
                         value={message.role}
                         className="role-select"
                         onChange={(e) =>
                             updateMessage(index, {
                                 role: e.target.value as Message["role"],
+                                ...(e.target.value === "thinking" && { includeInQuery: false }),
                             })
                         }
                     >
                         <option value="system">system</option>
                         <option value="user">user</option>
                         <option value="assistant">assistant</option>
+                        <option value="thinking">thinking</option>
                     </select>
 
                     <label>
@@ -98,20 +106,46 @@ export default function MessageCard({
                             }
                             title="Include in Query"
                         />
+                        {message.role === "thinking" && "Include in prompt "}
                         <span className="message-card-info">{message.tokens ?? 0} tokens</span>
                     </label>
+                    <button
+                        type="button"
+                        className="markdown-toggle"
+                        onClick={() => updateMessage(index, { previewMarkdown: !message.previewMarkdown })}
+                    >
+                        {message.previewMarkdown ? "Edit" : "Preview Markdown"}
+                    </button>
                 </div>
 
-                <textarea
-                    ref={textareaRef}
-                    value={message.content}
-                    onChange={(e) =>
-                        updateMessage(index, {
-                            content: e.target.value,
-                        })
-                    }
-                    rows={Math.max(3, message.content.split("\n").length)}
-                />
+                {message.previewMarkdown ? (
+                    <div className="markdown-preview">
+                        <Markdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                                a: ({ href, children }) => (
+                                    <a href={href} target="_blank" rel="noreferrer">{children}</a>
+                                ),
+                                img: ({ src, alt }) => (
+                                    <a href={src} target="_blank" rel="noreferrer">{alt || "View image"}</a>
+                                ),
+                            }}
+                        >
+                            {message.content}
+                        </Markdown>
+                    </div>
+                ) : (
+                    <textarea
+                        ref={textareaRef}
+                        value={message.content}
+                        onChange={(e) =>
+                            updateMessage(index, {
+                                content: e.target.value,
+                            })
+                        }
+                        rows={Math.max(3, message.content.split("\n").length)}
+                    />
+                )}
             </div>
         </div>
     )

@@ -28,7 +28,7 @@ fs.mkdirSync(CONVERSATIONS_DIR, { recursive: true });
 
 import { authenticate } from "./auth.js";
 
-app.use(express.json());
+app.use(express.json({ limit: "10mb" }));
 
 app.use(
     session({
@@ -96,6 +96,33 @@ app.get("/api/models", async (_req, res)=> {
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Failed to reach Ollama" });
+    }
+});
+
+app.post("/api/models/thinking", async (req, res) => {
+    const { model } = req.body;
+    try {
+        const response = await fetch(OLLAMA_HOST + "/api/show", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model }),
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) return res.status(response.status).end();
+        const info = await response.json();
+        let values = info.thinking?.values;
+        if (!Array.isArray(values)) {
+            // Older Ollama versions expose only a capability flag.
+            values = [];
+            if (info.capabilities?.includes("thinking")) {
+                values = info.details?.family === "gptoss" || /(^|\/)gpt-oss(:|$)/i.test(model)
+                    ? ["low", "medium", "high"]
+                    : [false, true];
+            }
+        }
+        res.json({ values });
+    } catch {
+        res.status(502).json({ error: "Could not check thinking options" });
     }
 });
 
@@ -251,7 +278,7 @@ app.put("/api/conversations/:file", (req, res) => {
  * Generate the next message in the conversation
  */
 app.post("/api/run/:name", async (req, res) => {
-    const { model, messages } = req.body;
+    const { model, messages, think } = req.body;
 
     const ollamaRes = await fetch(OLLAMA_HOST + "/api/chat", {
         method: "POST",
@@ -259,25 +286,19 @@ app.post("/api/run/:name", async (req, res) => {
         body: JSON.stringify({
             model,
             messages,
+            think,
             stream: true,
         }),
     });
 
-    res.setHeader("Content-Type", "text/event-stream");
+    res.status(ollamaRes.status);
+    res.setHeader("Content-Type", "application/x-ndjson");
     res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
 
-    const reader = ollamaRes.body.getReader();
-    const decoder = new TextDecoder();
-
-    while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
+    // Preserve UTF-8 sequences that span network chunks.
+    for await (const chunk of ollamaRes.body) {
         res.write(chunk);
     }
-
     res.end();
 });
 

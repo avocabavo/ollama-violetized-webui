@@ -69,6 +69,8 @@
 }
 
 .message {
+  min-width: 0;
+  color: #f5f5f5;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -91,6 +93,7 @@
 }
 
 .message-controls {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -176,4 +179,62 @@
 
 #root {
   width: 100%;
+}
+
+.message-thinking {
+  align-self: flex-start;
+  background: #413858;
+}
+
+.message-thinking .message-controls {
+  flex-direction: row-reverse;
+}
+
+.action-row {
+  flex-wrap: wrap;
+}
+
+.markdown-toggle {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+  color: inherit;
+  background: #0003;
+  border-color: #fff5;
+}
+
+.markdown-preview {
+  text-align: left;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  padding: 0.5rem;
+}
+
+.markdown-preview > :first-child { margin-top: 0; }
+.markdown-preview > :last-child { margin-bottom: 0; }
+.markdown-preview h1 { font-size: 1.6em; }
+.markdown-preview a { color: #a6e6ff; text-decoration: underline; }
+
+.markdown-preview pre,
+.markdown-preview :not(pre) > code {
+  padding: 0.15em 0.35em;
+  border-radius: 0.3rem;
+  background: #0005;
+}
+
+.markdown-preview pre {
+  padding: 0.8rem;
+  overflow-x: auto;
+}
+
+.markdown-preview blockquote {
+  margin-inline: 0;
+  padding-left: 1rem;
+  border-left: 3px solid #fff6;
+}
+
+.markdown-preview table { border-collapse: collapse; }
+.markdown-preview th,
+.markdown-preview td {
+  border: 1px solid #fff5;
+  padding: 0.3rem 0.6rem;
 }
