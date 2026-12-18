@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://localhost:3001"
-    }
+    },
+    allowedHosts: ["violet-x870e-aorus-elite-wifi7.tailb162fe.ts.net"]
   }
 })
