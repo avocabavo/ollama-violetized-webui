@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Message } from "../types.ts";
+import { collapsed, type Message } from "../types.ts";
 
 const DEBOUNCE_RECOUNT_MS = 2000;
 
@@ -29,6 +29,7 @@ export default function MessageCard({
     moveMessage,
     lastIndex
 }: Props) {
+    const isCollapsed = message[collapsed] ?? false;
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
     const deleteDialog = useRef<HTMLDialogElement>(null);
@@ -41,7 +42,7 @@ export default function MessageCard({
 
         el.style.height = "auto";
         el.style.height = `${el.scrollHeight}px`;
-    }, [message.content, message.previewMarkdown]);
+    }, [message.content, message.previewMarkdown, isCollapsed]);
 
     useEffect(() => {
         const timeout = setTimeout(() => {
@@ -58,7 +59,7 @@ export default function MessageCard({
     }
 
     return (
-        <div className={`message-row message-${message.role}`} onClick={handleContainerClick}>
+        <div className={`message-row message-${message.role}`} data-collapsed={isCollapsed} onClick={handleContainerClick}>
             <div className="message-actions">
                 <button
                     onClick={() => moveMessage(index, "up")}
@@ -151,14 +152,23 @@ export default function MessageCard({
                     </label>
                     <button
                         type="button"
-                        className="markdown-toggle"
+                        className="card-toggle"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => updateMessage(index, { [collapsed]: !isCollapsed })}
+                    >
+                        {isCollapsed ? "Expand" : "Collapse"}
+                    </button>
+                    <button
+                        type="button"
+                        hidden={isCollapsed}
+                        className="card-toggle"
                         onClick={() => updateMessage(index, { previewMarkdown: !message.previewMarkdown })}
                     >
                         {message.previewMarkdown ? "Edit" : "Preview Markdown"}
                     </button>
                 </div>
 
-                {message.previewMarkdown ? (
+                {isCollapsed ? null : message.previewMarkdown ? (
                     <div className="markdown-preview">
                         <Markdown
                             remarkPlugins={[remarkGfm]}

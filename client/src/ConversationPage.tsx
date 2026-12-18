@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import MessageCard from "./components/MessageCard";
-import type { Conversation, Message, OllamaModel } from "./types";
+import { collapsed, type Conversation, type Message, type OllamaModel } from "./types";
 import { appendReply, promptOptions, promptLabel, promptMessages, readReply, type Think } from "./thinking";
 import "./ConversationPage.css"
 
@@ -107,7 +107,13 @@ export default function ConversationPage({ onLogout }: { onLogout: () => void })
                 if (!res.ok) throw new Error("Failed to load conversation");
                 return res.json();
             })
-            .then((data) => setConversation(data))
+            .then((data: Conversation) => setConversation({
+                ...data,
+                messages: data.messages.map(message => ({
+                    ...message,
+                    [collapsed]: message.role === "thinking",
+                })),
+            }))
             .catch((err) => setError(err.message));
     }, [file]);
 

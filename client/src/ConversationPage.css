@@ -202,7 +202,15 @@
   flex-wrap: wrap;
 }
 
-.markdown-toggle {
+.message-row[data-collapsed="true"] .message-actions {
+  gap: 0;
+}
+
+.message-row[data-collapsed="true"] .message-actions button {
+  padding-block: 0.15rem;
+}
+
+.card-toggle {
   padding: 0.35rem 0.65rem;
   font-size: 0.85rem;
   color: inherit;
